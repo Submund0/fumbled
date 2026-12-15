@@ -4,7 +4,7 @@
 
 - **Live app:** https://fumbled-omega.vercel.app
 - **Repo:** https://github.com/Submund0/fumbled
-- **Demo video:** _link_
+- **Demo video (1:48):** https://youtu.be/uKrzLNl33SM
 - **Track:** Analytics, Data & Media (Long Tail hackathon, CoinGecko API × Superteam, Solana)
 
 Fumbled is a wallet analytics tool. Paste a Solana wallet (EVM works too) and it replays every swap against the real price chart. It shows the trades you won, the ones you sold too early, and the ones you rode all the way back down. Each trade becomes an animated replay card you can download as a PNG and post.
