@@ -5,7 +5,15 @@ const $ = (s) => document.querySelector(s);
 const NETWORKS = { solana: "Solana", eth: "Ethereum", base: "Base", bsc: "BNB Chain", arbitrum: "Arbitrum", polygon_pos: "Polygon", optimism: "Optimism", avax: "Avalanche" };
 const state = { data: null, current: null, anim: null };
 
-const STEPS = ["Pulling your swaps…", "Rebuilding every position…", "Replaying the charts…", "Counting the money you left behind…"];
+const STEPS = [
+  [0, "Pulling your swaps from CoinGecko…"],
+  [6, "Rebuilding every position…"],
+  [14, "Fetching price charts for your top tokens…"],
+  [26, "Replaying each trade against its chart…"],
+  [40, "Still working. Wallets with years of trades take longer…"],
+];
+const SOLANA_ADDRESS = /^[1-9A-HJ-NP-Za-km-z]{32,44}$/;
+const EVM_ADDRESS = /^0x[0-9a-fA-F]{40}$/;
 
 // ---------- search ----------
 
@@ -37,28 +45,63 @@ $("#connect-evm").addEventListener("click", async () => {
 const fromUrl = new URLSearchParams(location.search).get("w");
 if (fromUrl) { $("#wallet").value = fromUrl; run(fromUrl); }
 
+let busy = false;
+
 async function run(wallet) {
-  if (!wallet) return showError("Paste a Solana or EVM wallet address first.");
+  if (busy) return;
+  if (!wallet) return showError("Paste a Solana or EVM wallet address first, or try the demo wallet.");
+  if (wallet !== "demo" && !SOLANA_ADDRESS.test(wallet) && !EVM_ADDRESS.test(wallet)) {
+    return showError("That doesn't look like a Solana address (base58, 32–44 characters) or an EVM address (0x + 40 hex characters).");
+  }
+  busy = true;
+  setBusy(true);
   showError("");
   $("#results").hidden = true;
   $("#loading").hidden = false;
-  let i = 0;
-  $("#loading-text").textContent = STEPS[0];
-  const ticker = setInterval(() => { i = Math.min(i + 1, STEPS.length - 1); $("#loading-text").textContent = STEPS[i]; }, 1800);
+  const t0 = Date.now();
+  const tick = () => {
+    const sec = Math.floor((Date.now() - t0) / 1000);
+    $("#loading-time").textContent = `${sec}s`;
+    const step = STEPS.filter(([at]) => sec >= at).at(-1)[1];
+    if ($("#loading-text").textContent !== step) $("#loading-text").textContent = step;
+  };
+  tick();
+  const ticker = setInterval(tick, 1000);
   try {
-    const r = await fetch(`/api/analyze?wallet=${encodeURIComponent(wallet)}&days=${$("#days").value}`);
-    const data = await r.json();
-    if (!r.ok) throw new Error(data.error || "Something went wrong.");
+    let r;
+    try {
+      r = await fetch(`/api/analyze?wallet=${encodeURIComponent(wallet)}&days=${$("#days").value}`);
+    } catch {
+      throw new Error("Couldn't reach the server. Check your connection and try again.");
+    }
+    let data = null;
+    try { data = await r.json(); } catch { /* not JSON, e.g. a platform timeout page */ }
+    if (!r.ok || !data) throw new Error(errorText(r.status, data));
     state.data = data;
     render(data);
     refreshUsage();
-    if (wallet !== "demo") history.replaceState(null, "", `?w=${wallet}`);
+    if (wallet !== "demo") history.replaceState(null, "", `?w=${encodeURIComponent(wallet)}`);
   } catch (e) {
-    showError(e.message);
+    showError(e.message || "Something went wrong. Please try again.");
   } finally {
     clearInterval(ticker);
     $("#loading").hidden = true;
+    busy = false;
+    setBusy(false);
   }
+}
+
+function errorText(status, data) {
+  if (data?.error) return data.error;
+  if (status === 504 || status === 408) return "This wallet took longer than the server's 60-second limit. Try a shorter period (90 or 30 days), or try again in a minute: some data is cached by then.";
+  if (status === 429) return "Too many requests right now. Wait a few seconds and try again.";
+  if (status >= 500) return `The server hit an error (HTTP ${status}). Please try again.`;
+  return `Request failed (HTTP ${status}).`;
+}
+
+function setBusy(on) {
+  for (const el of ["#go", "#demo", "#connect", "#connect-evm"]) $(el).disabled = on;
+  $("#form").setAttribute("aria-busy", String(on));
 }
 
 function showError(msg) { $("#error").textContent = msg; $("#error").hidden = !msg; }
@@ -75,6 +118,13 @@ function render(d) {
   if (!ref.hidden) ref.textContent = `For reference, CoinGecko's own all-time realized PnL for this wallet is ${usd(s.allTimeRealized, true)}. It also counts price moves of ${d.chain === "evm" ? "ETH, BNB" : "SOL"} and stablecoins, and treats tokens that arrived by transfer as free. Fumbled prices those at your average buy price instead.`;
   $("#verdict").innerHTML = verdict(s);
   $("#demo-badge").hidden = !d.demo;
+  // Server notes: highlighted when the result is partial, a quiet line otherwise (e.g. "No swaps found…").
+  const partial = $("#partial");
+  partial.hidden = !d.partial && !d.note;
+  partial.classList.toggle("info", !d.partial);
+  partial.textContent = d.partial
+    ? `Partial result: ${d.note || "not every trade or chart could be loaded in time, so some numbers may be incomplete."}`
+    : d.note || "";
 
   $("#stats").innerHTML = [
     stat("Net PnL", usd(net(s), true), net(s) >= 0 ? "win-t" : "loss-t", "if you sold everything today"),
@@ -83,10 +133,11 @@ function render(d) {
     stat("Left on the table", usd(s.leftOnTable), "loss-t", "sum of every fumble below"),
   ].join("");
 
-  list("#best", d.best, "best", "No winning trades in this period. Brutal.");
-  list("#fumbles", d.fumbles, "fumble", "No fumbles. Diamond hands, or you just didn't trade.");
+  list("#best", d.best || [], "best", "No winning trades in this period. Brutal.");
+  list("#fumbles", d.fumbles || [], "fumble", "No fumbles. Diamond hands, or you just didn't trade.");
   $("#results").hidden = false;
   $("#results").scrollIntoView({ behavior: "smooth", block: "start" });
+  $("#verdict").focus({ preventScroll: true });
 }
 
 const net = (s) => s.realized + s.unrealized;
@@ -112,6 +163,7 @@ function list(sel, items, mode, empty) {
     const li = document.createElement("li");
     const btn = document.createElement("button");
     btn.className = "item";
+    btn.setAttribute("aria-label", `${t.symbol}: ${mode === "best" ? `profit ${usd(t.finalPnl, true)}` : `${LABELS[t.type]}, fumbled ${usd(t.fumbleUsd)}`}. Open replay card.`);
     const avatar = t.image ? `<img src="${esc(t.image)}" alt="" loading="lazy" />` : esc(t.symbol.slice(0, 3));
     const why = mode === "best"
       ? `${usd(t.boughtUsd)} in${t.stillHolding ? " · still holding" : ` → ${usd(t.soldUsd)} out`}`
@@ -151,9 +203,10 @@ function openReplay(trade, mode) {
     trade._img = img;
   }
   const text = mode === "best"
-    ? `${usd(trade.finalPnl, true)} on $${trade.symbol}. My best trade on Solana, replayed on fumbled.`
+    ? `${usd(trade.finalPnl, true)} on $${trade.symbol}. My best trade on ${trade.networkName || "Solana"}, replayed on fumbled.`
     : `I fumbled ${usd(trade.fumbleUsd)} on $${trade.symbol} (${LABELS[trade.type].toLowerCase()}). See your own fumbles:`;
   $("#share").href = `https://x.com/intent/post?text=${encodeURIComponent(text)}&url=${encodeURIComponent(location.origin)}`;
+  $("#card").setAttribute("aria-label", `Replay card for ${trade.symbol}: ${mode === "best" ? `best trade, ${usd(trade.finalPnl, true)}` : `${LABELS[trade.type]}, ${usd(trade.fumbleUsd)} fumbled`}`);
   $("#replay").showModal();
   document.fonts.ready.then(play);
 }

@@ -4,7 +4,6 @@
   "installCommand": "",
   "outputDirectory": "public",
   "functions": {
-    "api/analyze.js": { "includeFiles": "lib/**" },
-    "api/usage.js": { "includeFiles": "lib/**" }
+    "api/analyze.js": { "includeFiles": "lib/**", "maxDuration": 60 }
   }
 }

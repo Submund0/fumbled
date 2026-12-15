@@ -2,13 +2,25 @@
 
 **Your best trades. Your biggest fumbles.**
 
-Paste a Solana or EVM wallet (or connect Phantom / MetaMask) and Fumbled replays every swap against the real chart. It shows the trades you won, the ones you sold too early, and the ones you rode all the way back down. Every trade turns into an animated replay card you can download and post.
+- **Live app:** https://fumbled-omega.vercel.app
+- **Repo:** https://github.com/Submund0/fumbled
+- **Demo video:** _link_
+- **Track:** Analytics, Data & Media (Long Tail hackathon, CoinGecko API × Superteam, Solana)
 
-Built for **Long Tail**, the CoinGecko API × Superteam hackathon on Solana (Consumer Apps track).
+Fumbled is a wallet analytics tool. Paste a Solana wallet (EVM works too) and it replays every swap against the real price chart. It shows the trades you won, the ones you sold too early, and the ones you rode all the way back down. Each trade becomes an animated replay card you can download as a PNG and post.
 
 ![Home](docs/home.png)
 ![Results](docs/results.png)
 ![Replay cards](docs/replay-cards.png)
+
+## Try it in one minute
+
+1. Open https://fumbled-omega.vercel.app
+2. Click **Try a demo wallet**. It loads instantly with scripted demo data (labeled "Demo data" in the UI), so you can see every card type.
+3. Click any trade in **Best trades** or **Biggest fumbles** to play its replay card. Download it or share it on X.
+4. Now paste a real Solana wallet address (or connect Phantom) and click **Autopsy**. Pick a period: all time, 1 year, 180, 90 or 30 days.
+
+A real wallet takes about 10 to 60 seconds, because Fumbled pages through every swap and fetches a price chart for each of its top tokens. The page shows what it is doing and a timer while it works. Nothing is signed and no transaction is sent.
 
 ## Chains
 
@@ -20,9 +32,9 @@ Built for **Long Tail**, the CoinGecko API × Superteam hackathon on Solana (Con
 | Label | What happened | How it's measured |
 |---|---|---|
 | **Best trade** | You made money | Realized + unrealized PnL per token |
-| **Paper hands** | You sold, then it ran | For each sell: tokens sold × (highest candle close after the sell − your sell price) |
-| **Round trip** | You were green and gave it back | Peak PnL while in the trade − final PnL (only if the trade was meaningfully green) |
-| **Bag holder** | Same as round trip, but you're still holding | Peak PnL − PnL at today's price |
+| **Paper hands** | You sold, then it ran | For each sell: tokens sold × (highest candle close after the sell − your sell price). Only counts if the price later closed 10%+ above your sell; the biggest single sell is used |
+| **Round trip** | You were green and gave it back | Peak PnL while in the trade − final PnL, capped at the peak gain (only if the trade was meaningfully green and gave back at least 25% of the peak) |
+| **Bag holder** | Same as round trip, but you're still holding | Peak PnL − PnL at today's price, capped at the peak gain |
 
 "Left on the table" is the sum of every fumble. These labels and scores are Fumbled's own math, not CoinGecko fields, and none of it is financial advice.
 
@@ -42,6 +54,13 @@ With no key, the app still runs and the **Try a demo wallet** button works on sc
 
 Import the repo in Vercel and add `COINGECKO_API_KEY` as an environment variable. `public/` is served as the site and `api/analyze.js` runs the analysis as a serverless function. No build step.
 
+### Limits (honest version)
+
+- The live app runs on Vercel. The analysis is one serverless function with a **60-second limit** (`maxDuration: 60`).
+- Very active wallets (thousands of swaps over years) need many API calls and can hit that limit. If that happens, the page says so: pick a shorter period (90 or 30 days) and try again. The server keeps CoinGecko responses in memory for 5 minutes, which only helps if the retry lands on the same warm instance.
+- If the server reports a partial result, the page shows a "Partial result" notice with the reason.
+- Only the top tokens (by volume and by PnL) get a price chart, to keep API calls down. Fumbles are only scored for charted tokens.
+
 ## How CoinGecko API is used
 
 All market and wallet data comes from the CoinGecko API (Analyst plan), called server-side so the key never reaches the browser:
@@ -53,12 +72,16 @@ All market and wallet data comes from the CoinGecko API (Analyst plan), called s
 | `/onchain/networks/{network}/tokens/{address}/ohlcv/{timeframe}` | Candles for each token to find the peak while you held it and the highest close after you sold, and to draw the replay |
 | `/onchain/networks/{network}/tokens/multi/{addresses}` | Token names, logos and current price |
 
-Trades CoinGecko flags as `is_anomalous` are skipped. "Data by CoinGecko API" is shown on the page and on every card.
+Trades CoinGecko flags as `is_anomalous` are skipped. "Data by CoinGecko API" is shown in the page header, in the footer and on every replay card.
+
+In short: CoinGecko gives Fumbled the raw trades, the token prices and the candles. Fumbled rebuilds each position from those trades, replays it candle by candle, and scores it. The scores are Fumbled's own math.
 
 ## How Solana is used
 
-- Everything analyzed is Solana onchain data: swaps on Solana DEXs, Solana token prices and pools, including tokenized stocks like xStocks.
-- **Connect wallet** uses the injected Solana wallet (Phantom, Solflare, Backpack) to read your address. No signing, no transactions.
+- Solana is the main chain: Fumbled reads a wallet's swaps on Solana DEXs (Raydium, Orca, Meteora, PumpSwap and others, from CoinGecko's `pool_dex`), plus Solana token prices and candles from CoinGecko's onchain (GeckoTerminal) data.
+- SOL, wrapped SOL, USDC and USDT are treated as the money you trade *with*, so their own price moves are not counted as wins or losses.
+- **Connect Phantom** uses the injected Solana wallet (Phantom, Solflare, Backpack) only to read your public address. No signing, no transactions.
+- EVM wallets (0x…) also work, through the same CoinGecko endpoints, on Ethereum, Base, BNB Chain, Arbitrum, Polygon, Optimism and Avalanche.
 
 ## Project layout
 

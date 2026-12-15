@@ -1,6 +1,6 @@
 // Fumbled — local server. No dependencies (Node 18+).
 //   node server.mjs   ->  http://localhost:3000
-// Serves ./public and answers GET /api/analyze?wallet=<address>&days=<30|60|90>.
+// Serves ./public and answers GET /api/analyze?wallet=<address>&days=<30|60|90|180|365|all>.
 // The CoinGecko key stays here on the server and never reaches the browser.
 import http from "node:http";
 import { readFile, stat } from "node:fs/promises";
@@ -40,7 +40,7 @@ async function serveStatic(res, pathname) {
 
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
-  if (url.pathname === "/api/analyze") return handleAnalyze(res, url);
+  if (url.pathname === "/api/analyze") return handleAnalyze(res, url, req.method);
   if (url.pathname === "/api/usage") return handleUsage(res);
   if (url.pathname === "/api/health") return json(res, 200, { ok: true, live: hasLiveKey() });
   return serveStatic(res, url.pathname);

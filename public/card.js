@@ -109,7 +109,7 @@ export function drawCard(ctx, trade, prep, progress, wallet, mode) {
     ctx.fillStyle = C.warn; ctx.font = "700 22px 'JetBrains Mono', ui-monospace, monospace";
     const pt = trade.type === "paper_hands" ? `top ${price(peak.price)}` : `peak ${usd(peak.pnl, true)}`;
     const ptw = ctx.measureText(pt).width;
-    ctx.fillText(pt, Math.min(Math.max(CHART.x, px - ptw / 2), CHART.x + CHART.w - ptw), Math.max(CHART.y - 10, py - 34));
+    ctx.fillText(pt, Math.min(Math.max(CHART.x, px - ptw / 2), CHART.x + CHART.w - ptw), Math.max(CHART.y - 10, py - 42));
   }
 
   // buys / sells
@@ -123,9 +123,12 @@ export function drawCard(ctx, trade, prep, progress, wallet, mode) {
   }
 
   // dates
+  // dates (with the year when the chart spans more than one), and what the axis is
+  const withYear = new Date(prep.t0 * 1000).getUTCFullYear() !== new Date(prep.t1 * 1000).getUTCFullYear();
   ctx.fillStyle = C.muted; ctx.font = "500 22px 'JetBrains Mono', ui-monospace, monospace";
-  ctx.fillText(date(prep.t0), CHART.x, CHART.y + CHART.h + 44);
-  ctx.textAlign = "right"; ctx.fillText(date(prep.t1), CHART.x + CHART.w, CHART.y + CHART.h + 44); ctx.textAlign = "left";
+  ctx.fillText(date(prep.t0, withYear), CHART.x, CHART.y + CHART.h + 44);
+  ctx.textAlign = "right"; ctx.fillText(date(prep.t1, withYear), CHART.x + CHART.w, CHART.y + CHART.h + 44);
+  ctx.textAlign = "center"; ctx.fillText("token price, USD (log scale)", CHART.x + CHART.w / 2, CHART.y + CHART.h + 44); ctx.textAlign = "left";
 
   // bottom panel
   const by = 930;
@@ -136,7 +139,7 @@ export function drawCard(ctx, trade, prep, progress, wallet, mode) {
   let big, bigColor, sub1, sub2;
   if (!done) {
     big = usd(runningPnl, true); bigColor = runningPnl >= 0 ? C.win : C.loss;
-    sub1 = "replaying…"; sub2 = "";
+    sub1 = "PnL so far, replaying…"; sub2 = "";
   } else if (mode === "best") {
     big = usd(trade.finalPnl, true); bigColor = C.win;
     sub1 = trade.roi != null ? `${pct(trade.roi)} on ${usd(trade.boughtUsd)}` : "";
@@ -144,7 +147,7 @@ export function drawCard(ctx, trade, prep, progress, wallet, mode) {
   } else if (trade.type === "paper_hands") {
     big = `-${usd(trade.fumbleUsd)}`; bigColor = C.loss;
     sub1 = `Sold at ${price(trade.paperHands.soldAt.price)}. It ran to ${price(trade.paperHands.peakAfter.price)}.`;
-    sub2 = "left on the table";
+    sub2 = `left on the table · your actual PnL ${usd(trade.finalPnl, true)}`;
   } else {
     big = `-${usd(trade.fumbleUsd)}`; bigColor = C.loss;
     sub1 = `Was up ${usd(trade.peak?.pnl ?? 0, true)}. Ended at ${usd(trade.finalPnl, true)}.`;
@@ -170,5 +173,5 @@ function fitText(ctx, text, x, y, maxW, size, family, weight) {
 function roundRect(ctx, x, y, w, h, r) { ctx.beginPath(); ctx.roundRect(x, y, w, h, r); }
 function hexA(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16},${(n >> 8) & 255},${n & 255},${a})`; }
 function trim(s, n) { return s && s.length > n ? s.slice(0, n - 1) + "…" : s || ""; }
-function date(t) { return new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric" }); }
+function date(t, year = false) { return new Date(t * 1000).toLocaleDateString("en-US", { month: "short", day: "numeric", ...(year ? { year: "numeric" } : {}), timeZone: "UTC" }); }
 function pct(x) { return `${x >= 0 ? "+" : ""}${(x * 100).toFixed(x * 100 >= 1000 ? 0 : 1)}%`; }
