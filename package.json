@@ -1,0 +1,13 @@
+{
+  "name": "fumbled",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Your best trades and your biggest fumbles on Solana. Built on the CoinGecko API.",
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}

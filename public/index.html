@@ -1,0 +1,96 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Fumbled — your best trades and your biggest fumbles on Solana</title>
+  <meta name="description" content="Paste a Solana or EVM wallet. See your best trades, the bags you fumbled, and replay every one as a shareable card." />
+  <link rel="icon" href="/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;700&family=JetBrains+Mono:wght@500;700&display=swap" />
+  <link rel="stylesheet" href="/style.css" />
+</head>
+<body>
+  <header class="top">
+    <a class="logo" href="/">fumbled<span>.</span></a>
+    <span class="tag">Wallet autopsy · Solana &amp; EVM</span>
+  </header>
+
+  <main>
+    <section class="hero" id="hero">
+      <h1>Your best trades.<br /><em>Your biggest fumbles.</em></h1>
+      <p class="lede">Paste a Solana or EVM wallet. We replay every swap against the real chart and show you what you won, what you sold too early, and what you rode all the way back down.</p>
+
+      <form id="form" class="search" autocomplete="off">
+        <input id="wallet" name="wallet" placeholder="Solana or EVM (0x…) wallet address" spellcheck="false" />
+        <select id="days" name="days" aria-label="Period">
+          <option value="all" selected>All time</option>
+          <option value="365">1 year</option>
+          <option value="180">180 days</option>
+          <option value="90">90 days</option>
+          <option value="30">30 days</option>
+        </select>
+        <button type="submit" class="primary">Autopsy</button>
+      </form>
+      <div class="alt">
+        <button type="button" id="connect" class="ghost">Connect Phantom</button>
+        <button type="button" id="connect-evm" class="ghost">Connect MetaMask</button>
+        <span>or</span>
+        <button type="button" id="demo" class="ghost">Try a demo wallet</button>
+      </div>
+      <p id="error" class="error" hidden></p>
+    </section>
+
+    <section id="loading" class="loading" hidden>
+      <div class="spinner"></div>
+      <p id="loading-text">Pulling your swaps…</p>
+    </section>
+
+    <section id="results" hidden>
+      <div class="result-head">
+        <div>
+          <p class="muted" id="who"></p>
+          <h2 id="verdict"></h2>
+        </div>
+        <span class="badge" id="demo-badge" hidden>Demo data</span>
+      </div>
+
+      <div class="stats" id="stats"></div>
+
+      <div class="cols">
+        <div class="col">
+          <h3><span class="dot win"></span>Best trades</h3>
+          <ol class="list" id="best"></ol>
+        </div>
+        <div class="col">
+          <h3><span class="dot loss"></span>Biggest fumbles</h3>
+          <ol class="list" id="fumbles"></ol>
+        </div>
+      </div>
+      <p class="fine" id="cg-ref" hidden></p>
+      <p class="fine">Counts token swaps only: price moves in SOL, ETH, BNB and stablecoins themselves, network fees, NFTs, airdrops and transfers aren't included, so this is your trading result, not your whole wallet. Tap any trade to replay it. "Fumble", "paper hands", "round trip" and every score here are Fumbled's own math on top of CoinGecko API data, not CoinGecko fields. Not financial advice.</p>
+    </section>
+  </main>
+
+  <dialog id="replay">
+    <div class="replay-inner">
+      <canvas id="card" width="1080" height="1350"></canvas>
+      <div class="replay-actions">
+        <button id="again" class="ghost">↺ Replay</button>
+        <button id="download" class="ghost">Download PNG</button>
+        <a id="share" class="primary" target="_blank" rel="noopener">Share on X</a>
+        <button id="close" class="ghost" aria-label="Close">Close</button>
+      </div>
+    </div>
+  </dialog>
+
+  <footer>
+    <a href="https://www.coingecko.com/en/api" target="_blank" rel="noopener">Data by CoinGecko API</a>
+    <span>·</span>
+    <span>Built on Solana for the Long Tail hackathon</span>
+    <span id="usage" class="usage" hidden></span>
+  </footer>
+
+  <script type="module" src="/app.js"></script>
+</body>
+</html>
