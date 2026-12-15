@@ -60,6 +60,7 @@ Import the repo in Vercel and add `COINGECKO_API_KEY` as an environment variable
 - Very active wallets (thousands of swaps over years) need many API calls and can hit that limit. If that happens, the page says so: pick a shorter period (90 or 30 days) and try again. The server keeps CoinGecko responses in memory for 5 minutes, which only helps if the retry lands on the same warm instance.
 - If the server reports a partial result, the page shows a "Partial result" notice with the reason.
 - Only the top tokens (by volume and by PnL) get a price chart, to keep API calls down. Fumbles are only scored for charted tokens.
+- The API is public, so each IP can start at most 8 new live analyses per 10 minutes (the demo and cached results don't count). It's an in-memory limit per serverless instance, there to stop a script from draining the CoinGecko credits.
 
 ## How CoinGecko API is used
 

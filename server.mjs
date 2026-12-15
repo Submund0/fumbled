@@ -40,7 +40,7 @@ async function serveStatic(res, pathname) {
 
 http.createServer((req, res) => {
   const url = new URL(req.url, "http://localhost");
-  if (url.pathname === "/api/analyze") return handleAnalyze(res, url, req.method);
+  if (url.pathname === "/api/analyze") return handleAnalyze(res, url, req.method, req.socket.remoteAddress || "local");
   if (url.pathname === "/api/usage") return handleUsage(res);
   if (url.pathname === "/api/health") return json(res, 200, { ok: true, live: hasLiveKey() });
   return serveStatic(res, url.pathname);
